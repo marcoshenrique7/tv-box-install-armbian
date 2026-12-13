@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Painel do Cluster TV Box</title>
+<style>
+  :root { --bg:#0f1218; --card:#181d27; --txt:#e6e9ef; --mut:#8b93a5; --ok:#3ecf8e; --off:#ef5350; --warn:#f5a524; --acc:#5b8def; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--txt); padding:20px; }
+  h1 { margin:0 0 14px; font-size:22px; }
+  .resumo { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:14px; }
+  .resumo div { background:var(--card); border-radius:10px; padding:12px; }
+  .resumo b { display:block; font-size:24px; }
+  .resumo span { color:var(--mut); font-size:12px; }
+  .barra { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px; }
+  button, input, select { background:var(--card); color:var(--txt); border:1px solid #2a3140; border-radius:8px; padding:8px 12px; font-size:14px; }
+  button { cursor:pointer; } button.on { background:var(--acc); border-color:var(--acc); }
+  .grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:10px; }
+  .box { background:var(--card); border-radius:10px; padding:12px; border-left:4px solid var(--off); }
+  .box.ligada { border-left-color:var(--warn); } .box.ok { border-left-color:var(--ok); }
+  .topo { display:flex; justify-content:space-between; align-items:center; }
+  .topo b { font-size:16px; } .ip { color:var(--mut); font-size:12px; }
+  .tag { font-size:11px; padding:2px 8px; border-radius:20px; background:#2a3140; }
+  .metrica { margin-top:8px; font-size:12px; color:var(--mut); }
+  .fundo { height:6px; background:#2a3140; border-radius:4px; margin-top:3px; overflow:hidden; }
+  .fundo i { display:block; height:100%; background:var(--acc); }
+  svg { width:100%; height:30px; margin-top:8px; } polyline { fill:none; stroke:var(--ok); stroke-width:1.5; }
+  .apagada { opacity:.55; }
+</style>
+</head>
+<body>
+<h1>Painel do Cluster TV Box</h1>
+<div class="resumo" id="resumo"></div>
+<div class="barra">
+  <button data-f="todas" class="on">Todas</button>
+  <button data-f="ligadas">Ligadas</button>
+  <button data-f="desligadas">Desligadas</button>
+  <input id="busca" placeholder="Buscar nome ou IP">
+  <select id="ordem">
+    <option value="nome">Ordenar: nome</option>
+    <option value="cpu">Ordenar: CPU</option>
+    <option value="ram">Ordenar: RAM</option>
+    <option value="temp">Ordenar: temperatura</option>
+  </select>
+</div>
+<div class="grade" id="grade"></div>
+
+<script>
+const hist = {};
+let dados = [], filtro = "todas";
+
+async function atualizar() {
+  try { dados = await (await fetch("/api/status")).json(); }
+  catch (e) { setTimeout(atualizar, 5000); return; }
+  dados.forEach(d => {
+    const h = (hist[d.nome] = hist[d.nome] || []);
+    h.push(d.cpu ?? 0);
+    if (h.length > 40) h.shift();
+  });
+  desenhar();
+  setTimeout(atualizar, 5000);  // só agenda a próxima depois que esta terminou
+}
+
+const pctRam = d => d.ram_total ? 100 * d.ram_usada / d.ram_total : 0;
+const fmtUp = s => s == null ? "-" : s >= 3600 ? Math.floor(s / 3600) + "h " + Math.floor(s % 3600 / 60) + "min" : Math.floor(s / 60) + "min";
+
+function spark(nome) {
+  const h = hist[nome] || [];
+  const pts = h.map((v, i) => (i * 100 / 39) + "," + (30 - v * 0.28)).join(" ");
+  return `<svg viewBox="0 0 100 30" preserveAspectRatio="none"><polyline points="${pts}"/></svg>`;
+}
+
+function desenhar() {
+  const ligadas = dados.filter(d => d.ligada).length;
+  const cpus = dados.filter(d => d.cpu != null).map(d => d.cpu);
+  const media = cpus.length ? (cpus.reduce((a, b) => a + b, 0) / cpus.length).toFixed(1) : "-";
+  const ramU = dados.reduce((a, d) => a + (d.ram_usada || 0), 0);
+  const ramT = dados.reduce((a, d) => a + (d.ram_total || 0), 0);
+  document.getElementById("resumo").innerHTML =
+    `<div><b style="color:var(--ok)">${ligadas}</b><span>ligadas</span></div>
+     <div><b style="color:var(--off)">${dados.length - ligadas}</b><span>desligadas</span></div>
+     <div><b>${media}%</b><span>CPU média</span></div>
+     <div><b>${ramU} / ${ramT} MB</b><span>RAM total em uso</span></div>`;
+
+  const q = document.getElementById("busca").value.toLowerCase();
+  const ordem = document.getElementById("ordem").value;
+  let lista = dados.filter(d =>
+    (filtro === "todas" || (filtro === "ligadas") === d.ligada) &&
+    (d.nome + d.ip).toLowerCase().includes(q));
+  const chave = { nome: d => d.nome, cpu: d => -(d.cpu ?? -1), ram: d => -pctRam(d), temp: d => -(d.temp ?? -1) }[ordem];
+  lista.sort((a, b) => chave(a) > chave(b) ? 1 : chave(a) < chave(b) ? -1 : (a.nome > b.nome ? 1 : -1));
+
+  document.getElementById("grade").innerHTML = lista.map(d => {
+    const cls = d.ssh ? "ok" : d.ligada ? "ligada" : "apagada";
+    const tag = d.ssh ? "ligada" : d.ligada ? "sem SSH" : "desligada";
+    const det = d.ssh ? `
+      <div class="metrica">CPU ${d.cpu ?? "..."}%<div class="fundo"><i style="width:${d.cpu ?? 0}%"></i></div></div>
+      <div class="metrica">RAM ${d.ram_usada}/${d.ram_total} MB<div class="fundo"><i style="width:${pctRam(d)}%"></i></div></div>
+      <div class="metrica">Temp ${d.temp != null ? d.temp.toFixed(0) + "°C" : "-"} · ligada há ${fmtUp(d.uptime)}</div>
+      ${spark(d.nome)}` : "";
+    return `<div class="box ${cls}"><div class="topo"><b>${d.nome}</b><span class="tag">${tag}</span></div>
+      <div class="ip">${d.ip}</div>${det}</div>`;
+  }).join("");
+}
+
+document.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+  filtro = b.dataset.f;
+  document.querySelectorAll("[data-f]").forEach(x => x.classList.toggle("on", x === b));
+  desenhar();
+});
+document.getElementById("busca").oninput = desenhar;
+document.getElementById("ordem").onchange = desenhar;
+
+atualizar();
+</script>
+</body>
+</html>
