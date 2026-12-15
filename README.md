@@ -26,11 +26,14 @@ Por isso a quantidade de boxes e os endereços de rede podem ser diferentes entr
 | Pasta | Conteúdo |
 | --- | --- |
 | [`apt_install/`](apt_install/APT-ARMBIAN-RK322X.md) | Corrigir o APT do Debian Buster (repositórios em `archive.debian.org`) |
-| [`wi-fi_settings/`](wi-fi_settings/WI-FI_RK322x.md) | Wi-Fi no RK3228A com chip SSV (driver `ssv6x5x`) |
+| [`wifi_settings/`](wi-fi_settings/WI-FI_RK322x.md) | Wi-Fi no RK3228A com chip SSV (driver `ssv6x5x`) |
 | [`static_ip_setup/`](static_ip_setup/) | Roteador do cluster, reserva de DHCP por MAC e lista de MACs/IPs (`MAC_IP.txt`) |
-| [`iso_ creating/`](iso_%20creating/iso_creating.md) | Criar uma imagem Armbian personalizada (`.img.xz`) |
-| [`monito_box/`](monito_box/) | Painel web (Flask) que mostra quais boxes estão ligadas, IP, CPU, RAM e temperatura |
+| [`iso_creating/`](iso_%20creating/iso_creating.md) | Criar uma imagem Armbian personalizada (`.img.xz`) |
+| [`monitor_box/`](monito_box/) | Painel web (Flask) que mostra quais boxes estão ligadas, IP, CPU, RAM e temperatura |
 | [`tcc_cluster_k3s/`](tcc_cluster_k3s/docs/) | **Somente TCC:** planejamento do cluster k3s (versão por cabo e versão por Wi-Fi) |
+| [`iso_ceteia-box`](https://drive.google.com/file/d/1egEFTlq3fvHCSM6zb6u-OSEcpqnL-96A/view?usp=sharing) | Iso finalizada com apt e wifi ativos |
+
+
 
 ---
 
